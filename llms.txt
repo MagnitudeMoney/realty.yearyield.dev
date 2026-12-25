@@ -1,0 +1,9 @@
+# Real estate
+
+What will my closings bring in this year?
+
+Count by closing. It works out your broker split, franchise fee and cap, and the last day you can sign and still close this year.
+
+- Not open yet. A person can ask for it at https://realty.yearyield.dev/ and get an email when it opens.
+- Every industry: https://yearyield.dev/llms.txt
+- Made by Magnitude Inc., as part of OpenOrigin (https://openorigin.sh).
