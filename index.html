@@ -131,11 +131,17 @@ ul.pay li{display:flex;justify-content:space-between;gap:16px}
 .lsw[aria-checked="true"]{background:var(--accent)}
 .lsw[aria-checked="true"] span{transform:translateX(16px)}
 .lsw:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.lensbay{display:flex;justify-content:flex-end;margin-bottom:24px}
+.lensbay{display:flex;flex-direction:column;gap:32px;margin-bottom:24px;scroll-margin-top:24px}
+@media (min-width:900px){.lensbay{width:22rem;align-self:flex-end}}
 .lensbay[hidden]{display:none}
-.lensphone{position:relative;flex:none;width:160px;max-width:40%;aspect-ratio:630/1275;filter:drop-shadow(0 8px 20px rgba(0,0,0,.18))}
+.lensphone{position:relative;flex:none;width:100%;max-width:22rem;margin-inline:auto;aspect-ratio:630/1275;filter:drop-shadow(0 12px 32px rgba(0,0,0,.18))}
 .lensphone img{position:absolute;inset:0;width:100%;height:100%}
 .lensphone video{position:absolute;left:5.71%;top:2.27%;width:88.89%;height:95.29%;object-fit:cover;border-radius:13%/6%;background:#000}
+.lenssay{display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center}
+.lenssay h2{font-family:var(--display);font-weight:400;font-size:28px;line-height:1.15;margin:0;text-wrap:balance}
+.lenssay p{margin:0;color:var(--muted);text-wrap:pretty}
+.lenssay .ask{margin-top:8px;text-decoration:none}
+.lenssay [hidden]{display:none}
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:14px;color:var(--muted);border-top:1px solid var(--rule);padding-top:16px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .pickgrid .e img,.pickgrid .e .mono{width:32px;height:32px;border-radius:8px;display:block;object-fit:cover}
@@ -185,9 +191,9 @@ input[type=date]:focus-within{outline:2px solid var(--accent);outline-offset:2px
 <div class="head">
 <p class="pill">Real estate calculator</p>
 <h1><span id="h-pre">What will my closings bring in</span> <button type="button" class="yr" id="yr" aria-describedby="yr-tip">this year</button>?</h1>
-<div class="seg" role="group" aria-label="Forward or Results" id="faceSeg"><button type="button" data-face="forward">Forward</button><button type="button" data-face="results">Results</button></div>
-<p class="hint" id="yr-tip">Tap the year to switch between last, this and next. Forward is the plan, Results is what happened, as in the Magnitude app. Each keeps its own numbers.</p>
-<p class="example" id="last-note" hidden>Results: put in what actually happened, so the plan has something to stand beside.</p>
+<div class="seg" role="group" aria-label="Past or Forecast" id="faceSeg"><button type="button" data-face="results">Past</button><button type="button" data-face="forward">Forecast</button></div>
+<p class="hint" id="yr-tip">Tap the year to switch between last, this and next. Forecast is the plan, Past is what happened, as in the Magnitude app. Each keeps its own numbers.</p>
+<p class="example" id="last-note" hidden>Past: put in what actually happened, so the plan has something to stand beside.</p>
 <p class="line">Put in your closings, your side of the commission and what your broker takes, and see what you keep for the year, with a slow market beside it and the day each check lands.</p>
 <p class="example" id="example-note"><span id="ex-desc"></span> <button type="button" class="link" id="clear">Start with your own closings</button></p>
 <details class="src" id="demo-src" hidden><summary>Where the demo's numbers come from</summary><div id="demo-src-list"></div></details>
@@ -245,7 +251,8 @@ input[type=date]:focus-within{outline:2px solid var(--accent);outline-offset:2px
 <div class="row"><span class="hint" id="agent-status" role="status"></span><button type="button" class="ask" id="agent-copy">Copy</button></div>
 </div></dialog>
 </div>
-<div class="lensbay" id="lens-phone" hidden><span class="lensphone"><video id="lens-video" muted loop playsinline preload="none" aria-hidden="true"></video><img src="realestate-lens-frame.png" alt="" aria-hidden="true"></span></div>
+<div class="lensbay" id="lens-phone" hidden><span class="lensphone"><video id="lens-video" muted loop playsinline preload="none" aria-hidden="true"></video><img src="realestate-lens-frame.png" alt="" aria-hidden="true"></span>
+<div class="lenssay"><h2 id="lens-h">Every check knows where to go</h2><p id="lens-p">Magnitude Path divides all of your income the moment it lands, at the bank you already use.</p><a class="ask" id="lens-go" href="https://magnitude.money/path">See Magnitude Path</a></div></div>
 <footer class="foot"><span><a href="https://openorigin.sh">OpenOrigin</a> · <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache 2.0 license</a> · © 2026 · Made by <a href="https://inc.magnitude.money">Magnitude</a> · <a href="#privacy" id="privacy-link">Privacy</a></span><span class="lens"><span><span id="lens-w">Works with</span> <a href="https://magnitude.money/path">Magnitude.money/path</a></span><button type="button" class="lsw" id="lens-sw" role="switch" aria-checked="false" aria-label="Show the Magnitude app"><span></span></button></span></footer>
 </div>
 <script>
@@ -590,7 +597,7 @@ function example(key){return IND.example(region(),key||IND.start||null,Y0,T)}
 var EXAMPLE=example(null),KEY=STORE+":estimate";
 var s=clone(EXAMPLE),isExample=true,year="this",face="forward",book={};
 function K(y,f){return (f||face)==="results"?y+":results":y}
-function thisFace(){var r=book[K("this","results")];return r&&r._t?"results":"forward"}
+function thisFace(){var f=book[K("this","forward")],r=book[K("this","results")];return !(f&&f._t)&&r&&r._t?"results":"forward"}
 function KY(y){if(y==="last")return K(y,"results");if(y==="next")return K(y,"forward");if(year==="this")return K(y);return K("this",thisFace())}
 var DATES=/^(harvest|opens|closes|firstPay|start|date)$/;
 function shape(v,like,key){
@@ -617,7 +624,7 @@ function choices(list,st,like){list.forEach(function(x){var k=x.seg||(x.type==="
  else if(x.optional){if(st[x.optional])choices(x.parts,st[x.optional],x.make("",like))}
  else if(x.parts)choices(x.parts,st,like)})}
 try{var saved=localStorage.getItem(KEY);if(saved){var o=JSON.parse(saved);
- if(o&&o.years){year=o.year||"this";face=o.face==="results"?"results":"forward";Object.keys(o.years).forEach(function(k){book[k]=fill(o.years[k])});s=book[K(year)]||clone(blank())}
+ if(o&&o.years){year=o.year||"this";Object.keys(o.years).forEach(function(k){book[k]=fill(o.years[k])});face=year==="last"?"results":year==="next"?"forward":thisFace();s=book[K(year)]||clone(blank())}
  else s=fill(o);
  isExample=false}}catch(e){}
 book[K(year)]=s;
@@ -741,7 +748,7 @@ function answer(){
  var other=book[K(year,face==="results"?"forward":"results")],cmp=year==="this"&&other&&other._t&&netOf(other)!==0;
  $("vs").hidden=!cmp;
  if(cmp){var ov=netOf(other),fw=face==="results"?ov:net,rs=face==="results"?net:ov,d=rs-fw;
-  $("vs").innerHTML='<dt>'+T("Forward")+'</dt><dd>'+money.format(fw)+'</dd><dt>'+T("Results")+'</dt><dd>'+money.format(rs)+'</dd><dt class="sum">'+T(d<0?"Short of the plan":"Ahead of the plan")+'</dt><dd class="sum'+(d<0?" loss":"")+'">'+(d<0?"−":"+")+money.format(Math.abs(d))+'</dd>'}
+  $("vs").innerHTML='<dt>'+T("Forecast")+'</dt><dd>'+money.format(fw)+'</dd><dt>'+T("Past")+'</dt><dd>'+money.format(rs)+'</dd><dt class="sum">'+T(d<0?"Short of the plan":"Ahead of the plan")+'</dt><dd class="sum'+(d<0?" loss":"")+'">'+(d<0?"−":"+")+money.format(Math.abs(d))+'</dd>'}
  $("ytabs").hidden=tabs.length<2;
  $("ytabs").innerHTML=tabs.length<2?"":tabs.map(function(k){var v=k===year?net:netOf(book[KY(k)],k);return '<button type="button" data-year="'+k+'" aria-pressed="'+(k===year)+'" aria-label="'+esc(T("{label}, {y}, net {v}",{label:yearName(k),y:Y0+OFF[k],v:money.format(v)}))+'"><span>'+yearName(k)+'</span><b class="'+(v<0?"loss":"")+'">'+money.format(v)+'</b></button>'}).join("");
  $("pay").innerHTML=(r.payNote&&r.gross>0?'<li class="hint">'+say(r.payNote)+'</li>':"")+(r.pay.length&&r.gross>0?r.pay.map(payLine).join(""):'<li class="hint">'+T(W.payEmpty)+'</li>');
@@ -834,7 +841,8 @@ $("pick-q").addEventListener("keydown",function(e){if(e.key==="Escape"&&this.val
  useBlank();put(s,NAME,T(x.key));if(IND.pickInto)IND.pickInto(s,x,region(),true)})();
 $("lens-sw").addEventListener("click",function(){var on=this.getAttribute("aria-checked")!=="true",v=$("lens-video");
  this.setAttribute("aria-checked",String(on));$("lens-phone").hidden=!on;
- if(on){if(!v.src)v.src=IND.lens+"-lens-demo.mp4";v.play().catch(function(){})}else v.pause()});
+ if(on){if(!v.src)v.src=IND.lens+"-lens-demo.mp4";v.play().catch(function(){});
+  $("lens-phone").scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"})}else v.pause()});
 var ad=$("agent"),pre=$("agent-text"),ast=$("agent-status");
 function txt(el){return el?el.textContent.replace(/\s+/g," ").trim():""}
 function seen(el){return !!el&&el.offsetParent!==null}
@@ -855,7 +863,7 @@ function brief(){var empty=isEmpty(),L=empty?["# "+T(IND.agent.title),T(IND.agen
  document.querySelectorAll("#sums dt, #facts dt").forEach(function(dt){L.push("- "+txt(dt)+": "+txt(dt.nextElementSibling))});
  if(seen($("each"))){L.push("","## "+txt($("each").querySelector(".k"))+": "+txt($("each").querySelector("b")));document.querySelectorAll("#each li").forEach(function(li){L.push("- "+txt(li))})}
  if(seen($("range-box"))){L.push("","## "+T(IND.words.range));document.querySelectorAll("#range>div").forEach(function(x){L.push("- "+txt(x.querySelector("span"))+": "+txt(x.querySelector("b")))})}
- if(seen($("vs"))){L.push("","## "+T("Forward (the plan) against Results (what happened)"));document.querySelectorAll("#vs dt").forEach(function(dt){L.push("- "+txt(dt)+": "+txt(dt.nextElementSibling))})}
+ if(seen($("vs"))){L.push("","## "+T("Forecast (the plan) against Past (what happened)"));document.querySelectorAll("#vs dt").forEach(function(dt){L.push("- "+txt(dt)+": "+txt(dt.nextElementSibling))})}
  var others=document.querySelectorAll('#ytabs button[aria-pressed="false"]');if(others.length){L.push("","## "+T("Other years"));others.forEach(function(b){L.push("- "+txt(b.querySelector("span"))+": "+txt(b.querySelector("b")))})}
  var pays=document.querySelectorAll("#pay li:not(.hint)");if(pays.length){L.push("","## "+T("When the money arrives"));pays.forEach(function(li){var a=li.children,w=a[0].querySelector(".hint");L.push("- "+txt(a[0].firstChild)+(w?" ("+txt(w)+")":"")+": "+txt(a[1]))})}
  if(seen($("bymonth"))){L.push("","## "+T("Month by month"));document.querySelectorAll("#bymonth li").forEach(function(li){L.push("- "+li.getAttribute("aria-label"))})}
