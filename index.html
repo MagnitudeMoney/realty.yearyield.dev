@@ -176,16 +176,17 @@ ul.pay li{display:flex;justify-content:space-between;gap:16px}
 .src summary{cursor:pointer;text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px}
 .src ul{margin:8px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
 .src p{margin:8px 0 0}
-.facts{font-size:14px;margin-top:-8px}
+.facts{font-size:14px;margin-top:-8px}.src .facts{margin-top:8px;color:var(--fg)}
 ul.pay .amt{text-align:right;white-space:nowrap}
 .fields label.f{justify-content:flex-end}
 .fields .wide{grid-column:span 2}
+@media (max-width:480px){.fields .wide{grid-column:1/-1}}
 input[type=date]:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .pickgrid button{min-width:0;overflow-wrap:break-word;hyphens:auto;text-align:center}
 @media (max-width:420px){.pickgrid{gap:6px}.pickgrid button{padding-inline:2px;font-size:11px}.pickgrid .big{padding-inline:20px;font-size:12px}}
 .range b{white-space:nowrap}.range.long b{font-size:13px}.range.xlong b{font-size:11px}</style>
 <div class="wrap">
-<header class="top"><a href="https://openorigin.sh">OpenOrigin</a><span aria-hidden="true">/</span><a href="https://yearyield.dev">YearYield</a><span aria-hidden="true">/</span><b>RealtyCalculator</b></header>
+<header class="top"><a href="https://openorigin.sh">OpenOrigin</a><span aria-hidden="true">/</span><a href="https://yearyield.dev">YearYield</a><span aria-hidden="true">/</span><b>RealtyCalc</b></header>
 <div class="grid">
 <div class="left">
 <div class="head">
@@ -220,6 +221,7 @@ input[type=date]:focus-within{outline:2px solid var(--accent);outline-offset:2px
 <dl id="vs" hidden></dl>
 <dl id="sums"></dl>
 <dl id="facts" class="facts" hidden></dl>
+<details class="src" id="steps" hidden><summary id="steps-k"></summary><dl class="facts" id="steps-list"></dl></details>
 <div id="each" hidden></div>
 <div id="range-box" hidden>
 <p class="k">If the market turns</p>
@@ -375,6 +377,16 @@ function overtimeRule(region, year) {
   if (region === "BR") return { after: year <= 2026 ? 44 : year === 2027 ? 42 : 40, times: 1.5 };
   return { after: 40, times: region === "ES" ? 1 : 1.5 };
 }
+function overtimeHours(days, hours, r, region) {
+  days = Math.max(n(days), 0); hours = Math.max(n(hours), 0);
+  const all = days * hours, rule = (region || "US") === "US" && r.otRule || "week", limit = rule === "california" || rule === "eighty" ? 40 : n(r.otAfter) > 0 ? n(r.otAfter) : Infinity;
+  let half = 0, double = 0, seventh = 0;
+  if (rule === "california") { seventh = clamp(days - 6, 0, 1); double = days * Math.max(hours - 12, 0) + seventh * clamp(hours - 8, 0, 4); half = days * clamp(hours - 8, 0, 4) - seventh * clamp(hours - 8, 0, 4) + seventh * Math.min(hours, 8); }
+  else if (rule === "eighty") half = days * Math.max(hours - 8, 0);
+  else if (rule === "day" && n(r.otDay) > 0) half = days * Math.max(hours - n(r.otDay), 0);
+  half += Math.max(all - half - double - limit, 0);
+  return { regular: all - half - double, half: half, double: double, all: all };
+}
 function bankHoliday(d, region) {
   const md = d.slice(5);
   if (md === "01-01" || (region !== "US" && md === "05-01") || (region === "ES" && md === "11-01")) return true;
@@ -385,7 +397,7 @@ function workingDay(region, y, m, k) {
   let d = k > 0 ? iso(y, m, 1) : monthEnd(y, m), left = Math.abs(k);
   for (;;) { const w = weekday(d); if (w !== 0 && w !== 6 && !bankHoliday(d, region) && --left === 0) return d; d = addDays(d, k > 0 ? 1 : -1); }
 }
-return {n,r2,clamp,pct,sum,factor,swings,entryNet,iso,daysIn,addDays,daysBetween,weekday,nextWeekday,isDate,inStretch,YEAR,slowMonths,busyMonths,openMonths,ledger,EXTRA_PAYS,outs,spread,monthEnd,paydays,extraPays,paychecks,PAYCHECK,TAX_DATES,overtimeRule,bankHoliday,workingDay};
+return {n,r2,clamp,pct,sum,factor,swings,entryNet,iso,daysIn,addDays,daysBetween,weekday,nextWeekday,isDate,inStretch,YEAR,slowMonths,busyMonths,openMonths,ledger,EXTRA_PAYS,outs,spread,monthEnd,paydays,extraPays,paychecks,PAYCHECK,TAX_DATES,overtimeRule,overtimeHours,bankHoliday,workingDay};
 })();
 MOD["yearyield-kit.js"]=(function(){
 const LOCAL = { US: 1};
@@ -413,10 +425,20 @@ function headline(will, did, bares) {
 function segment(p, label, options, o) { return Object.assign({ seg: p, label: label, opts: function (s, c) { return options.map(function (x) { return [x[0], c.T(x[1])]; }); } }, o); }
 function choose(p, label, options, o) { return Object.assign({ p: p, type: "select", label: label, opts: function (s, c) { return options.map(function (x) { return [x[0], c.T(x[1])]; }); } }, o); }
 const EVERY = [["weekly", "Every week"], ["biweekly", "Every 2 weeks"], ["twice", "Twice a month"], ["monthly", "Once a month"]];
+const OVERTIME = { otRule: "week", otDay: 8 };
+function overtime(eighty) {
+  const here = function (c) { return c.region() === "US"; }, hint = function (rule, text) { return { hint: text, adv: true, show: function (s, c, it) { return here(c) && (it || s).otRule === rule; } }; };
+  return [{ adv: true, show: function (s, c) { return here(c); }, fields: [
+      choose("otRule", "How overtime is counted", [["week", "By the week"], ["day", "By the day too"], ["california", "California's rule"]].concat(eighty ? [["eighty", "8 and 80, in a hospital"]] : []), { wide: true }),
+      num("otDay", "Overtime after (hours a day)", { max: 24, show: function (s, c, it) { return (it || s).otRule === "day"; } })] },
+    hint("california", "Time and a half past 8 hours in a day, past 40 in a week, and on a seventh day in a row. Double past 12 hours, and past 8 on that seventh day."),
+    hint("day", "Some states count the day as well as the week: Alaska past 8 hours, Colorado past 12."),
+    hint("eighty", "Time and a half past 8 hours in a day or 80 in two weeks, whichever comes to more hours. It has to be agreed before the work is done.")];
+}
 function privacyNotice(more) {
   return "<p>What you type stays in this browser. We have no account to sign up for, no copy of your numbers and no way to see them.</p><p>Share with partner puts the numbers in the link itself, after the #, a part browsers never send to a server." +  "</p><p>To show the page, your browser gets its fonts from Google. " + (more ? more + " " : "") + "Your " +  "numbers are kept in this browser until you clear them.</p>";
 }
-return {nice,ex,num,cash,whole,percent,ADV,adv,swing,stretch,picksOf,headline,segment,choose,EVERY,privacyNotice};
+return {nice,ex,num,cash,whole,percent,ADV,adv,swing,stretch,picksOf,headline,segment,choose,EVERY,OVERTIME,overtime,privacyNotice};
 })();
 MOD["realestate-math.js"]=(function(){
 var { n, r2, pct, sum, factor, swings, busyMonths, YEAR, iso, addDays, ledger, isDate, outs }=MOD["yearyield-math.js"];
@@ -665,7 +687,7 @@ function field(f,pre,st){var it=itemOf(pre,st);if(!on(f,st,it))return "";
   return '<label class="f'+wide+'"'+adv+'>'+L+'<select id="'+id+'" data-p="'+p+'"'+(f.type==="month"||f.num?' data-num="1"':"")+' data-full="1">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(String(v||0)===o[0]||v===o[0]?" selected":"")+'>'+esc(o[1])+'</option>'}).join("")+'</select></label>'}
  if(f.type==="date")return '<label class="f"'+adv+'>'+L+'<input type="date" id="'+id+'" data-p="'+p+'" value="'+esc(v||"")+'"></label>';
  if(f.type==="text")return '<label class="f'+wide+'"'+adv+'>'+L+'<input type="text" id="'+id+'" data-p="'+p+'" value="'+esc(v||"")+'" autocomplete="off"'+(f.pick?' list="pick-list"':"")+(f.placeholder?' placeholder="'+esc(T(f.placeholder))+'"':"")+'></label>';
- return '<label class="f"'+adv+'><span>'+L+'</span><input type="number" id="'+id+'" data-p="'+p+'" data-num="1" min="'+(f.min||0)+'"'+(f.max?' max="'+f.max+'"':"")+(f.step?' step="'+f.step+'"':' step="any"')+' inputmode="'+(f.whole?"numeric":"decimal")+'" value="'+esc(v||"")+'"'+(f.placeholder!==undefined?' placeholder="'+esc(typeof f.placeholder==="function"?f.placeholder(st,C):f.placeholder)+'"':"")+'></label>'}
+ return '<label class="f"'+adv+'><span>'+L+'</span><input type="number" id="'+id+'" data-p="'+p+'" data-num="1" min="'+(f.min||0)+'"'+(f.max?' max="'+f.max+'"':"")+(f.step?' step="'+f.step+'"':' step="any"')+' inputmode="'+(f.whole?"numeric":"decimal")+'" value="'+esc(v||"")+'"'+(f.placeholder!==undefined?' placeholder="'+esc(typeof f.placeholder==="function"?f.placeholder(st,C,it):f.placeholder)+'"':"")+'></label>'}
 function ends(f,v){return f.ends(v,C).map(function(x){return "<span>"+esc(x)+"</span>"}).join("")}
 function parts(list,pre,st){var it=itemOf(pre,st);return list.map(function(x){if(!on(x,st,it))return "";
  var adv=x.adv?" data-adv":"";
@@ -740,6 +762,7 @@ function answer(){
  $("sums").innerHTML=r.rows.filter(function(x){return IND.factsAbove||x.k!=="fact"}).map(line).join("")+
   '<dt class="sum">'+T(W.sum||"Net for the year")+'</dt><dd class="sum'+(Math.round(net)<0?' loss':'')+'">'+money.format(net)+'</dd>'+(r.apart||[]).map(line).join("");
  $("facts").innerHTML=apartRows.map(line).join("");$("facts").hidden=!apartRows.length;
+ var st=r.steps;$("steps").hidden=!st;$("steps-k").textContent=st?say(st):"";$("steps-list").innerHTML=st?st.rows.map(line).join(""):"";
  each(r.each);
  $("range-box").hidden=!r.swings;
  if(r.swings){var longest=Math.max.apply(null,["low","expected","high"].map(function(k){return money.format(k===y?net:result(s,k).net).length}));$("range").className="range"+(longest>11?" xlong":longest>8?" long":"")}
@@ -860,7 +883,7 @@ function brief(){var empty=isEmpty(),L=empty?["# "+T(IND.agent.title),T(IND.agen
   if(g&&g!==leg){leg=g;L.push("### "+g)}
   L.push(line)});
  L.push("","## "+T("What it works out"),"- "+txt($("net-label"))+": "+txt($("net")));
- document.querySelectorAll("#sums dt, #facts dt").forEach(function(dt){L.push("- "+txt(dt)+": "+txt(dt.nextElementSibling))});
+ document.querySelectorAll("#sums dt, #facts dt, #steps-list dt").forEach(function(dt){L.push("- "+txt(dt)+": "+txt(dt.nextElementSibling))});
  if(seen($("each"))){L.push("","## "+txt($("each").querySelector(".k"))+": "+txt($("each").querySelector("b")));document.querySelectorAll("#each li").forEach(function(li){L.push("- "+txt(li))})}
  if(seen($("range-box"))){L.push("","## "+T(IND.words.range));document.querySelectorAll("#range>div").forEach(function(x){L.push("- "+txt(x.querySelector("span"))+": "+txt(x.querySelector("b")))})}
  if(seen($("vs"))){L.push("","## "+T("Forecast (the plan) against Past (what happened)"));document.querySelectorAll("#vs dt").forEach(function(dt){L.push("- "+txt(dt)+": "+txt(dt.nextElementSibling))})}
@@ -877,5 +900,9 @@ ad.addEventListener("click",function(e){if(e.target===ad)ad.close()});
 translateStatic();
 window.__yy={state:function(){return clone(s)},set:function(v){s=fill(v);s._t=1;isExample=false;book={"this":s};year="this";face="forward";render(true)},result:function(sc){return result(s,sc||"expected")},example:example};
 render(true);agentLabel();
+if(window.self!==window.top)document.addEventListener("click",function(e){
+ var a=e.target.closest&&e.target.closest("a[href]");
+ if(!a||!/^https?:$/.test(a.protocol)||a.host===location.host||/(^|\.)yearyield\.dev$/.test(a.hostname))return;
+ a.target="_blank";a.rel="noopener"},true);
 })();
 </script>
